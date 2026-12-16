@@ -14,12 +14,25 @@ function setSpinning(value){
  motion.textContent=value?'Pause rotation':'Resume rotation';
 }
 setSpinning(spinning);
-let hoverPreview=false;
-function selectProject(index, trigger, hover=false){
- if(viewer.open)return;
- hoverPreview=hover;
- viewer.classList.toggle('hover-preview',hover);
-
+let activeCard=null;
+function releaseCard(){
+ if(!activeCard)return;
+ activeCard.classList.remove('expanded');
+ activeCard.querySelector('.card-info').hidden=true;
+ activeCard=null;
+ positionCards();
+}
+function expandCard(card){
+ if(viewer.open || activeCard===card)return;
+ releaseCard();
+ activeCard=card;
+ card.classList.add('expanded');
+ card.querySelector('.card-info').hidden=false;
+ card.style.zIndex='200';
+ card.style.filter='none';
+}
+function openProject(index){
+ releaseCard();
  const [repo,title,,category,description]=projects[index];
  document.querySelector('#preview').src=repo+'.jpg';
  document.querySelector('#preview').alt=title+' homepage';
@@ -28,31 +41,20 @@ function selectProject(index, trigger, hover=false){
  document.querySelector('#description').textContent=description;
  document.querySelector('#demo').href='https://danabi24.github.io/'+repo+'/';
  document.querySelector('#source').href='https://github.com/DanAbi24/'+repo;
- if(!hover){
-  viewer.showModal();
-  return;
- }
- const anchor=trigger.getBoundingClientRect();
- viewer.show();
- const box=viewer.getBoundingClientRect();
- const left=Math.max(8,Math.min(innerWidth-box.width-8,anchor.left+(anchor.width-box.width)/2));
- viewer.style.left=(left+scrollX)+'px';
- viewer.style.top=(anchor.top+scrollY+Math.min(0,(anchor.height-box.height)*.22))+'px';
-
+ viewer.showModal();
 }
-const cards=projects.map(([repo,title],index)=>{
- const card=document.createElement('button');
+const cards=projects.map(([repo,title,,category,description],index)=>{
+ const card=document.createElement('div');
  card.className='orbit-card';
- card.innerHTML='<img src="'+repo+'.jpg" alt=""><strong>'+title+'</strong>';
+ card.innerHTML='<div class="card-surface"><button class="card-trigger" aria-label="Explore '+title+'"><img src="'+repo+'.jpg" alt=""><strong>'+title+'</strong></button><div class="card-info" hidden><small>'+category+'</small><p>'+description+'</p><div class="links"><a class="pill" href="https://danabi24.github.io/'+repo+'/">View live project</a><a href="https://github.com/DanAbi24/'+repo+'">Source code</a></div></div></div>';
+ card.addEventListener('mouseenter',()=>{
+  if(matchMedia('(any-hover: hover)').matches)expandCard(card);
+ });
+ card.addEventListener('mouseleave',()=>{if(activeCard===card)releaseCard()});
+ card.querySelector('button').onclick=e=>{if(!activeCard || e.detail===0 || !matchMedia('(hover: hover)').matches)openProject(index)};
  const shortcut=document.createElement('button');
  shortcut.textContent=title;
- for(const button of [card,shortcut]){
-  button.setAttribute('aria-haspopup','dialog');
-  button.addEventListener('click',()=>selectProject(index,button));
-  button.addEventListener('pointermove',event=>{
-   if(event.pointerType==='mouse')selectProject(index,button,true);
-  });
- }
+ shortcut.onclick=()=>openProject(index);
  orbit.append(card);
  document.querySelector('.project-index').append(shortcut);
  return card;
@@ -65,45 +67,36 @@ function positionCards(){
   const depth=(1+Math.cos(theta))/2;
   const x=Math.sin(theta)*width*.31, y=(depth-.5)*width*.09;
   card.style.transform='translate(-50%, -50%) translate('+x+'px,'+y+'px) scale('+(0.46+depth*.54)+')';
+  card.style.setProperty('--zoom',String(1.08/(0.46+depth*.54)));
+  card.style.setProperty('--origin',x<0?'left top':'right top');
   card.style.zIndex=String(Math.round(depth*100));
   card.style.filter='brightness('+(0.5+depth*.5)+')';
  });
 }
 motion.onclick=()=>setSpinning(!spinning);
 document.querySelector('#close').onclick=()=>viewer.close();
-viewer.addEventListener('pointerleave',()=>{if(hoverPreview && viewer.open)viewer.close()});
-viewer.addEventListener('close',()=>{
- hoverPreview=false;
- viewer.style.removeProperty('left');
- viewer.style.removeProperty('top');
- viewer.classList.remove('hover-preview');
-});
-document.addEventListener('keydown',e=>{if(e.key==='Escape' && viewer.open)viewer.close()});
 viewer.onclick=e=>{
  if(e.target===viewer){const r=viewer.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)viewer.close()}
 };
 const canvas=document.querySelector('#art'),ctx=canvas.getContext('2d');
-const strands=Array.from({length:36},(_,strand)=>Array.from({length:193},(_,i)=>{
- const t=i*Math.PI/96,p=strand*Math.PI/18+t*3,r=1.48+.57*Math.cos(3*t)+.32*Math.cos(p);
- return [r*Math.cos(2*t),r*Math.sin(2*t),.74*Math.sin(3*t)+.32*Math.sin(p)];
-}));
-let pointerX=0,pointerY=0,pan=0,tilt=0,elapsed=0,last=0;
-window.addEventListener('pointermove',e=>{pointerX=e.clientX/innerWidth-.5;pointerY=e.clientY/innerHeight-.5});
+let elapsed=0,last=0;
 function draw(){
  const w=canvas.width,h=canvas.height;
- ctx.clearRect(0,0,w,h);
- const angle=elapsed*.12+pan, pitch=.52+tilt*.65;
- const size=Math.min(w*(w<h?.36:.255),h*.39);
- const ox=w*(w<h?.84:.75)+pan*w*.09,oy=h*.45+tilt*h*.10;
- strands.forEach((points,i)=>{
-  ctx.beginPath();
-  points.forEach(([x,y,z],j)=>{
-   const u=x*Math.cos(angle)-z*Math.sin(angle),depth=x*Math.sin(angle)+z*Math.cos(angle);
-   const v=y*Math.cos(pitch)-depth*Math.sin(pitch);
-   if(j)ctx.lineTo(ox+u*size,oy+v*size);else ctx.moveTo(ox+u*size,oy+v*size);
-  });
-  ctx.strokeStyle='hsla('+(158+i*.95)+',72%,'+(31+i*.4)+'%,.35)';ctx.lineWidth=1.2;ctx.stroke();
- });
+ ctx.fillStyle='#ffffff';
+ ctx.fillRect(0,0,w,h);
+ // Parallel wave ribbons extend beyond each edge of the viewport.
+ for(let band=-1;band<6;band++){
+  for(let line=0;line<13;line++){
+   ctx.beginPath();
+   for(let i=0;i<=96;i++){
+    const x=i/96, bend=x*6.6+band*.86+elapsed*.18;
+    const y=(band*.24+.10*Math.sin(bend)+.055*Math.cos(2*bend+elapsed*.12)+line*.0045*(1.1+.75*Math.sin(bend*1.6)))*h;
+    if(i===0)ctx.moveTo(0,y);else ctx.lineTo(x*w,y);
+   }
+   ctx.strokeStyle='rgba(12,144,94,'+(.095+.10*line/12)+')';
+   ctx.lineWidth=1;ctx.stroke();
+  }
+ }
 }
 function resize(){canvas.width=innerWidth;canvas.height=innerHeight;draw()}
 window.addEventListener('resize',resize);resize();positionCards();
@@ -112,7 +105,7 @@ function animate(now){
  requestAnimationFrame(animate);
  if(now-last<32)return;
  const dt=Math.min((now-last)/1000,.06);last=now;
- if(spinning && !viewer.open){phase+=dt*.22;positionCards()}
- if(!reduced.matches){elapsed+=dt;pan+=(pointerX-pan)*.13;tilt+=(pointerY-tilt)*.13;draw()}
+ if(spinning && !viewer.open && !activeCard){phase+=dt*.22;positionCards()}
+ if(!reduced.matches){elapsed+=dt;draw()}
 }
 requestAnimationFrame(animate);
