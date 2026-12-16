@@ -77,8 +77,13 @@ function ease(t){
  const x=Math.max(0,Math.min(1,t));
  return x*x*(3-2*x);
 }
+const heroSpace=document.querySelector(".hero-art-space");
+let heroY,heroSize;
 let stops,visualScroll=scrollY;
 function measureSections(){
+ const slot=heroSpace.getBoundingClientRect();
+ heroY=slot.top+scrollY+slot.height/2;
+ heroSize=Math.min(w*.298,slot.height*.31);
  const end=Math.max(1,document.documentElement.scrollHeight-h);
  const work=Math.min(end*.46,workSection.getBoundingClientRect().top+scrollY);
  const career=Math.min(end*.8,experience.getBoundingClientRect().top+scrollY-h*.18);
@@ -90,13 +95,13 @@ const samples=Array.from({length:121},(_,i)=>{
 });
 function draw(){
  ctx.clearRect(0,0,w,h);
- const mobile=w<660;
+ const mobile=w<=660;
  const [,work,career,end]=stops;
  const scroll=reduced.matches?0:Math.min(end,Math.max(0,visualScroll));
  const stage=scroll<work?0:scroll<career?1:2;
  const progress=(scroll-stops[stage])/Math.max(1,stops[stage+1]-stops[stage]);
- const centers=[mobile?.52:.755,.78,.15,.8];
- const heights=[mobile?508:86+Math.max(510,Math.min(720,h*.67))*.48,h*.17,h*.48,h*.74];
+ const centers=[mobile?.5:.755,.78,.15,.8];
+ const heights=[mobile?heroY:86+Math.max(510,Math.min(720,h*.67))*.48,h*.17,h*.48,h*.74];
  const size=mobile?w*.35:Math.min(w*.173,h*.275);
  ctx.globalCompositeOperation='lighter';
  const count=mobile?48:72;
@@ -108,7 +113,7 @@ function draw(){
   const rewind=ease(local*2-1);
   const loose=unwind-rewind;
   const shape=stage+(local>=.5?1:0);
-  const scale=size*[1,.76,.87,.73][shape];
+  const scale=mobile && shape===0 ? heroSize : size*[1,.76,.87,.73][shape];
   ctx.globalAlpha=mix([1,.64,.39,.7][shape],.46,loose);
   ctx.beginPath();
   for(let i=0;i<samples.length;i++){
@@ -139,7 +144,12 @@ function resize(){
 }
 resize();
 window.addEventListener('resize',resize);
-new ResizeObserver(measureSections).observe(document.body);
+const sectionObserver=new ResizeObserver(()=>{
+ measureSections();
+ if(reduced.matches)draw();
+});
+sectionObserver.observe(document.body);
+sectionObserver.observe(heroSpace);
 let galleryVisible=true;
 new IntersectionObserver(([entry])=>{
  galleryVisible=entry.isIntersecting;
