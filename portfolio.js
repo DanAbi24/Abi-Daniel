@@ -77,22 +77,31 @@ function ease(t){
  const x=Math.max(0,Math.min(1,t));
  return x*x*(3-2*x);
 }
-function draw(){
- ctx.clearRect(0,0,w,h);
- const mobile=w<660;
+let stops,visualScroll=scrollY;
+function measureSections(){
  const end=Math.max(1,document.documentElement.scrollHeight-h);
  const work=Math.min(end*.46,workSection.getBoundingClientRect().top+scrollY);
  const career=Math.min(end*.8,experience.getBoundingClientRect().top+scrollY-h*.18);
- const stops=[0,work,career,end];
- const scroll=reduced.matches?0:Math.min(end,Math.max(0,scrollY));
+ stops=[0,work,career,end];
+}
+const samples=Array.from({length:121},(_,i)=>{
+ const t=i*Math.PI/60;
+ return {t,x:Math.cos(t),y:Math.sin(t),double:Math.sin(2*t)};
+});
+function draw(){
+ ctx.clearRect(0,0,w,h);
+ const mobile=w<660;
+ const [,work,career,end]=stops;
+ const scroll=reduced.matches?0:Math.min(end,Math.max(0,visualScroll));
  const stage=scroll<work?0:scroll<career?1:2;
  const progress=(scroll-stops[stage])/Math.max(1,stops[stage+1]-stops[stage]);
  const centers=[mobile?.52:.755,.78,.15,.8];
  const heights=[mobile?508:86+Math.max(510,Math.min(720,h*.67))*.48,h*.17,h*.48,h*.74];
  const size=mobile?w*.35:Math.min(w*.173,h*.275);
  ctx.globalCompositeOperation='lighter';
- for(let j=0;j<105;j++){
-  const a=j/105*Math.PI*2;
+ const count=mobile?48:72;
+ for(let j=0;j<count;j++){
+  const a=j/count*Math.PI*2;
   // Stagger the strands, keeping both ends of each transition fully woven.
   const local=(progress-.16*(.5+.5*Math.sin(a*2)))/.84;
   const unwind=ease(local*2);
@@ -102,20 +111,20 @@ function draw(){
   const scale=size*[1,.76,.87,.73][shape];
   ctx.globalAlpha=mix([1,.64,.39,.7][shape],.46,loose);
   ctx.beginPath();
-  for(let i=0;i<=180;i++){
-   const t=i*Math.PI/90;
+  for(let i=0;i<samples.length;i++){
+   const {t,x:cosT,y:sinT,double}=samples[i];
    const twist=a+(3+shape)*t+elapsed*.28;
    const radius=1+.38*Math.cos(twist)+.14*Math.cos((3+shape)*t+elapsed*.2);
-   const x=radius*Math.cos(t),y=radius*Math.sin(t);
+   const x=radius*cosT,y=radius*sinT;
    const z=.46*Math.sin(twist)+.46*Math.sin((3+shape)*t+elapsed*.2);
-   const u=shape===1?Math.sin(t)*1.28+.23*Math.cos(twist):x*.89-y*.45;
-   const v=shape===1?.53*Math.sin(2*t)+.23*Math.sin(twist):(y*.89+x*.45)*.71+z*.68;
-   const strandX=w*(i/150-.1);
-   const strandY=h*(.5+.23*Math.sin(t+elapsed*.3+stage)+.19*Math.cos(a+t*.63)+.08*Math.sin(3*t+a+elapsed*.4));
+   const u=shape===1?sinT*1.28+.23*Math.cos(twist):x*.89-y*.45;
+   const v=shape===1?.53*double+.23*Math.sin(twist):(y*.89+x*.45)*.71+z*.68;
+   const strandX=w*(i/100-.1);
+   const strandY=loose===0?0:h*(.5+.23*Math.sin(t+elapsed*.3+stage)+.19*Math.cos(a+t*.63)+.08*Math.sin(3*t+a+elapsed*.4));
    ctx.lineTo(mix(w*centers[shape]+scale*u,strandX,loose),
               mix(heights[shape]+scale*v,strandY,loose));
   }
-  ctx.strokeStyle='hsla('+(186+60*Math.sin(a+elapsed*.14))+',88%,58%,.19)';
+  ctx.strokeStyle='hsla('+(186+60*Math.sin(a+elapsed*.14))+',88%,58%,'+(20/count)+')';
   ctx.lineWidth=1.15;ctx.stroke();
  }
  ctx.globalCompositeOperation='source-over';
@@ -123,19 +132,29 @@ function draw(){
 }
 function resize(){
  w=innerWidth;h=innerHeight;
- const scale=Math.min(2,devicePixelRatio);
+ measureSections();
+ const scale=Math.min(1.5,devicePixelRatio,Math.sqrt(2400000/(w*h)));
  canvas.width=w*scale;canvas.height=h*scale;
  ctx.setTransform(scale,0,0,scale,0,0);draw();
 }
 resize();
 window.addEventListener('resize',resize);
+new ResizeObserver(measureSections).observe(document.body);
+let galleryVisible=true;
+new IntersectionObserver(([entry])=>{
+ galleryVisible=entry.isIntersecting;
+}).observe(orbit);
 reduced.onchange=()=>{playing=!reduced.matches;updateControl()};
 function animate(now){
  requestAnimationFrame(animate);
- if(now-last<30)return;
+
  const dt=Math.min(.06,(now-last)/1000);
  last=now;
- if(playing && !active && !viewer.open && !orbit.querySelector(':focus-visible'))roll(dt);
- if(!reduced.matches){elapsed+=dt;draw()}
+ if(galleryVisible && playing && !active && !viewer.open && !orbit.querySelector(':focus-visible'))roll(dt);
+ if(!reduced.matches){
+  elapsed+=dt;
+  visualScroll+=(scrollY-visualScroll)*(1-Math.exp(-dt*13));
+  draw();
+ }
 }
 requestAnimationFrame(animate);
