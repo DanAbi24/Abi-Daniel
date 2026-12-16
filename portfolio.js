@@ -34,10 +34,10 @@ function openProject([repo,title,,category,description]){
 document.querySelector('#close').onclick=()=>viewer.close();
 viewer.onclick=e=>{if(e.target===viewer)viewer.close()};
 const cards=projects.map(project=>{
- const [repo,title,,,description]=project;
+ const [repo,title,,category,description]=project;
  const card=document.createElement('div');
  card.className='project';
- card.innerHTML=`<div class="surface"><button class="cover" aria-label="Explore ${title}"><img src="${repo}.jpg" alt=""><strong>${title}</strong></button><div class="info"><strong>${title}</strong><p>${description}</p><div class="links"><a class="pill" href="https://danabi24.github.io/${repo}/">View live project</a><a href="https://github.com/DanAbi24/${repo}">Source code</a></div></div></div>`;
+ card.innerHTML=`<div class="surface"><button class="cover" aria-label="Explore ${title}"><img src="${repo}.jpg" alt=""><span class="caption"><small>${category}</small><strong>${title}</strong></span></button><div class="info"><strong>${title}</strong><p>${description}</p><div class="links"><a class="pill" href="https://danabi24.github.io/${repo}/">View live project</a><a href="https://github.com/DanAbi24/${repo}">Source code</a></div></div></div>`;
  card.addEventListener('mouseenter',()=>{
   if(!matchMedia('(hover: hover)').matches || viewer.open)return;
   release();
@@ -73,9 +73,13 @@ let w,h,elapsed=0,last=0;
 function draw(){
  ctx.clearRect(0,0,w,h);
  const mobile=w<660;
- const size=mobile?w*.35:Math.min(w*.173,h*.275);
- const x0=mobile?w*.52:w*.755;
- const y0=mobile?508:86+Math.max(510,Math.min(720,h*.67))*.48;
+ const progress=reduced.matches?0:Math.min(1,scrollY/Math.max(1,document.documentElement.scrollHeight-h));
+ const sweep=Math.sin(progress*Math.PI);
+ const size=(mobile?w*.35:Math.min(w*.173,h*.275))*(1+.24*sweep);
+ const x0=w*((mobile?.52:.755)-(mobile?.34:.62)*sweep*sweep);
+ const startY=mobile?508:86+Math.max(510,Math.min(720,h*.67))*.48;
+ const y0=startY+(h*.68-startY)*progress+h*.16*Math.sin(progress*Math.PI*3);
+ ctx.globalAlpha=1-.55*sweep;
  ctx.globalCompositeOperation='lighter';
  // Layer fine illuminated filaments around a twisting three-dimensional loop.
  for(let j=0;j<105;j++){
@@ -83,7 +87,7 @@ function draw(){
   ctx.beginPath();
   for(let i=0;i<=240;i++){
    const t=i*Math.PI/120;
-   const twist=a+3*t+elapsed*.28;
+   const twist=a+3*t+elapsed*.28+progress*5;
    const radius=1+.38*Math.cos(twist)+.14*Math.cos(3*t+elapsed*.2);
    const x=radius*Math.cos(t),y=radius*Math.sin(t);
    const z=.46*Math.sin(twist)+.46*Math.sin(3*t+elapsed*.2);
@@ -94,6 +98,7 @@ function draw(){
   ctx.lineWidth=1.15;ctx.stroke();
  }
  ctx.globalCompositeOperation='source-over';
+ ctx.globalAlpha=1;
 }
 function resize(){
  w=innerWidth;h=innerHeight;

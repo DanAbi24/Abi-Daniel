@@ -27,16 +27,16 @@ em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.075em;background:l
 .secondary,footer a+a{margin-left:16px}
 h2{font-size:clamp(46px,5.6vw,80px);margin:12px 0 32px}
 h2 span{color:var(--mint)}
-#work,#experience,footer{background:linear-gradient(#08091490,#080914e6);box-shadow:0 0 60px 30px #08091494}
+#work,#experience,footer{background:transparent;text-shadow:0 2px 14px #080914}
 .orbit-heading{position:absolute;right:0;top:107px}
 #motion,#close{padding:9px 17px}
 #orbit{display:flex;gap:22px;overflow:hidden;padding:22px 0 32px;touch-action:pan-y}
-.project{flex:none;width:min(42vw,540px);position:relative;will-change:transform}
+.project{flex:none;width:max(32%,290px);position:relative;will-change:transform}
 .surface{display:block;border:1px solid #ffffff24;border-radius:19px;overflow:hidden;background:#141728;transition:scale .2s,box-shadow .2s}
 .project.active{z-index:3}
 .active .surface{scale:1.055;border-color:var(--mint);box-shadow:0 8px 34px #000a}
 .cover{display:block;background:none;padding:0;border:0;border-radius:0;width:100%;text-align:left}
-.cover img{width:100%;aspect-ratio:1.85;object-fit:cover;object-position:top;display:block}
+.cover img{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:center;display:block}
 .cover strong{display:block;font-size:23px;padding:17px 20px;letter-spacing:-.04em}
 .info{position:absolute;inset:0;background:linear-gradient(#090b16b0,#090b16 74%);padding:22px;display:flex;flex-direction:column;justify-content:flex-end;opacity:0;visibility:hidden;transition:opacity .2s}
 .active .info{opacity:1;visibility:visible}
@@ -52,14 +52,25 @@ dialog{width:min(800px,94vw);background:#111523;color:white;border:1px solid var
 dialog::backdrop{background:#060913df}
 #preview{width:100%;max-height:45vh;object-fit:contain;margin:14px 0}
 :focus-visible{outline:3px solid #a1e8ff;outline-offset:-3px}
-@media(max-width:900px){.project{width:65vw}.hero{min-height:520px}.intro p{max-width:15em}}
+@media(max-width:900px){.project{width:48vw}.hero{min-height:520px}.intro p{max-width:15em}}
 @media(max-width:660px){
 header{height:68px;font-size:14px}nav{font-size:13px}.brand{gap:5px}.brand b{font-size:22px}
 .hero{align-items:start;padding-top:52px;min-height:620px}
 section,footer{padding:44px 0}.intro p{font-size:19px}
-h1{font-size:18vw}.project{width:79vw}.orbit-heading{position:static}
+h1{font-size:18vw}.project{width:min(77vw,350px)}.orbit-heading{position:static}
 .info{padding:13px}.info p{font-size:14px;line-height:1.35}.links{gap:10px;flex-wrap:wrap}
-article{display:block}article h3{margin:8px 0}.cover img{aspect-ratio:1.38}
+article{display:block}article h3{margin:8px 0}.cover img{aspect-ratio:3/4}
 footer a+a{margin-left:8px}footer{font-size:15px}
 }
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{transition:none!important}}
+
+.caption{position:absolute;inset:auto 0 0;padding:90px 20px 22px;background:linear-gradient(transparent,#080914f5 78%)}
+.caption small{font-size:12px}
+.caption strong{padding:5px 0 0;font-size:clamp(22px,2vw,30px)}
+.surface{position:relative}
+.active .caption{visibility:hidden}
+.info{background:linear-gradient(#08091466,#080914f7 65%);padding:18px}
+.info .links{gap:12px;flex-wrap:wrap}
+.info .pill{padding:10px 13px}
+#experience article,#experience .lead{background:linear-gradient(90deg,#08091480,transparent)}
+@media(max-width:430px){.info{padding:12px}.info .links{font-size:13px}.info .pill{font-size:13px}}
