@@ -8,104 +8,108 @@ const orbit=document.querySelector('#orbit');
 const viewer=document.querySelector('#viewer');
 const motion=document.querySelector('#motion');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let spinning=!reduced.matches, phase=0;
-function setSpinning(value){
- spinning=value;
- motion.textContent=value?'Pause rotation':'Resume rotation';
+let playing=!reduced.matches;
+let active=null;
+let offset=0;
+function updateControl(){
+ motion.textContent=playing?'Pause rotation':'Resume rotation';
 }
-setSpinning(spinning);
-let activeCard=null;
-function releaseCard(){
- if(!activeCard)return;
- activeCard.classList.remove('expanded');
- activeCard.querySelector('.card-info').hidden=true;
- activeCard=null;
- positionCards();
+updateControl();
+motion.onclick=()=>{playing=!playing;updateControl()};
+function release(){
+ active?.classList.remove('active');
+ active=null;
 }
-function expandCard(card){
- if(viewer.open || activeCard===card)return;
- releaseCard();
- activeCard=card;
- card.classList.add('expanded');
- card.querySelector('.card-info').hidden=false;
- card.style.zIndex='200';
- card.style.filter='none';
-}
-function openProject(index){
- releaseCard();
- const [repo,title,,category,description]=projects[index];
+function openProject([repo,title,,category,description]){
+ release();
  document.querySelector('#preview').src=repo+'.jpg';
  document.querySelector('#preview').alt=title+' homepage';
  document.querySelector('#project-title').textContent=title;
- document.querySelector('#category').textContent=category.toUpperCase();
+ document.querySelector('#category').textContent=category;
  document.querySelector('#description').textContent=description;
  document.querySelector('#demo').href='https://danabi24.github.io/'+repo+'/';
  document.querySelector('#source').href='https://github.com/DanAbi24/'+repo;
  viewer.showModal();
 }
-const cards=projects.map(([repo,title,,category,description],index)=>{
+document.querySelector('#close').onclick=()=>viewer.close();
+viewer.onclick=e=>{if(e.target===viewer)viewer.close()};
+const cards=projects.map(project=>{
+ const [repo,title,,,description]=project;
  const card=document.createElement('div');
- card.className='orbit-card';
- card.innerHTML='<div class="card-surface"><button class="card-trigger" aria-label="Explore '+title+'"><img src="'+repo+'.jpg" alt=""><strong>'+title+'</strong></button><div class="card-info" hidden><small>'+category+'</small><p>'+description+'</p><div class="links"><a class="pill" href="https://danabi24.github.io/'+repo+'/">View live project</a><a href="https://github.com/DanAbi24/'+repo+'">Source code</a></div></div></div>';
+ card.className='project';
+ card.innerHTML=`<div class="surface"><button class="cover" aria-label="Explore ${title}"><img src="${repo}.jpg" alt=""><strong>${title}</strong></button><div class="info"><strong>${title}</strong><p>${description}</p><div class="links"><a class="pill" href="https://danabi24.github.io/${repo}/">View live project</a><a href="https://github.com/DanAbi24/${repo}">Source code</a></div></div></div>`;
  card.addEventListener('mouseenter',()=>{
-  if(matchMedia('(any-hover: hover)').matches)expandCard(card);
+  if(!matchMedia('(hover: hover)').matches || viewer.open)return;
+  release();
+  active=card;
+  card.classList.add('active');
+  const bounds=card.getBoundingClientRect(), frame=orbit.getBoundingClientRect();
+  const shift=Math.max(frame.left+12-bounds.left,Math.min(0,frame.right-12-bounds.right));
+  card.firstElementChild.style.translate=shift+'px';
  });
- card.addEventListener('mouseleave',()=>{if(activeCard===card)releaseCard()});
- card.querySelector('button').onclick=e=>{if(!activeCard || e.detail===0 || !matchMedia('(hover: hover)').matches)openProject(index)};
- const shortcut=document.createElement('button');
- shortcut.textContent=title;
- shortcut.onclick=()=>openProject(index);
+ card.addEventListener('mouseleave',()=>{if(active===card)release();card.firstElementChild.style.translate=''});
+ card.querySelector('button').onclick=()=>openProject(project);
  orbit.append(card);
- document.querySelector('.project-index').append(shortcut);
  return card;
 });
-let width=orbit.clientWidth;
-new ResizeObserver(()=>{width=orbit.clientWidth;positionCards()}).observe(orbit);
-function positionCards(){
- cards.forEach((card,index)=>{
-  const theta=phase+index*Math.PI/2;
-  const depth=(1+Math.cos(theta))/2;
-  const x=Math.sin(theta)*width*.31, y=(depth-.5)*width*.09;
-  card.style.transform='translate(-50%, -50%) translate('+x+'px,'+y+'px) scale('+(0.46+depth*.54)+')';
-  card.style.setProperty('--zoom',String(1.08/(0.46+depth*.54)));
-  card.style.setProperty('--origin',x<0?'left top':'right top');
-  card.style.zIndex=String(Math.round(depth*100));
-  card.style.filter='brightness('+(0.5+depth*.5)+')';
- });
+let stride;
+function layout(){
+ stride=cards[0].getBoundingClientRect().width+22;
+ offset=0;
 }
-motion.onclick=()=>setSpinning(!spinning);
-document.querySelector('#close').onclick=()=>viewer.close();
-viewer.onclick=e=>{
- if(e.target===viewer){const r=viewer.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)viewer.close()}
-};
-const canvas=document.querySelector('#art'),ctx=canvas.getContext('2d');
-let elapsed=0,last=0;
-function draw(){
- const w=canvas.width,h=canvas.height;
- ctx.fillStyle='#ffffff';
- ctx.fillRect(0,0,w,h);
- // Parallel wave ribbons extend beyond each edge of the viewport.
- for(let band=-1;band<6;band++){
-  for(let line=0;line<13;line++){
-   ctx.beginPath();
-   for(let i=0;i<=96;i++){
-    const x=i/96, bend=x*6.6+band*.86+elapsed*.18;
-    const y=(band*.24+.10*Math.sin(bend)+.055*Math.cos(2*bend+elapsed*.12)+line*.0045*(1.1+.75*Math.sin(bend*1.6)))*h;
-    if(i===0)ctx.moveTo(0,y);else ctx.lineTo(x*w,y);
-   }
-   ctx.strokeStyle='rgba(12,144,94,'+(.095+.10*line/12)+')';
-   ctx.lineWidth=1;ctx.stroke();
-  }
+new ResizeObserver(layout).observe(orbit);
+layout();
+function roll(dt){
+ offset+=dt*41;
+ if(offset>=stride){
+  offset-=stride;
+  orbit.append(orbit.firstElementChild);
  }
+ for(const card of cards)card.style.transform='translateX('+-offset+'px)';
 }
-function resize(){canvas.width=innerWidth;canvas.height=innerHeight;draw()}
-window.addEventListener('resize',resize);resize();positionCards();
-reduced.addEventListener('change',()=>{setSpinning(!reduced.matches);draw()});
+const canvas=document.querySelector('#art');
+const ctx=canvas.getContext('2d');
+let w,h,elapsed=0,last=0;
+function draw(){
+ ctx.clearRect(0,0,w,h);
+ const mobile=w<660;
+ const size=mobile?w*.35:Math.min(w*.173,h*.275);
+ const x0=mobile?w*.52:w*.755;
+ const y0=mobile?508:86+Math.max(510,Math.min(720,h*.67))*.48;
+ ctx.globalCompositeOperation='lighter';
+ // Layer fine illuminated filaments around a twisting three-dimensional loop.
+ for(let j=0;j<105;j++){
+  const a=j/105*Math.PI*2;
+  ctx.beginPath();
+  for(let i=0;i<=240;i++){
+   const t=i*Math.PI/120;
+   const twist=a+3*t+elapsed*.28;
+   const radius=1+.38*Math.cos(twist)+.14*Math.cos(3*t+elapsed*.2);
+   const x=radius*Math.cos(t),y=radius*Math.sin(t);
+   const z=.46*Math.sin(twist)+.46*Math.sin(3*t+elapsed*.2);
+   const u=x*.89-y*.45,v=y*.89+x*.45;
+   ctx.lineTo(x0+size*u,y0+size*(v*.71+z*.68));
+  }
+  ctx.strokeStyle='hsla('+(186+60*Math.sin(a+elapsed*.14))+',88%,58%,.19)';
+  ctx.lineWidth=1.15;ctx.stroke();
+ }
+ ctx.globalCompositeOperation='source-over';
+}
+function resize(){
+ w=innerWidth;h=innerHeight;
+ const scale=Math.min(2,devicePixelRatio);
+ canvas.width=w*scale;canvas.height=h*scale;
+ ctx.setTransform(scale,0,0,scale,0,0);draw();
+}
+resize();
+window.addEventListener('resize',resize);
+reduced.onchange=()=>{playing=!reduced.matches;updateControl()};
 function animate(now){
  requestAnimationFrame(animate);
- if(now-last<32)return;
- const dt=Math.min((now-last)/1000,.06);last=now;
- if(spinning && !viewer.open && !activeCard){phase+=dt*.22;positionCards()}
+ if(now-last<30)return;
+ const dt=Math.min(.06,(now-last)/1000);
+ last=now;
+ if(playing && !active && !viewer.open && !orbit.querySelector(':focus-visible'))roll(dt);
  if(!reduced.matches){elapsed+=dt;draw()}
 }
 requestAnimationFrame(animate);
