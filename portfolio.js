@@ -1,4 +1,7 @@
 const projects = [
+ ['Orbit','Orbit','Interactive','3D solar system','Fly from the Sun to eight planets, rotate each world and explore its moons. I built the lighting and atmospheric effects with WebGL.'],
+ ['Sole-Society','Sole Society','Interactive','E-commerce','Filter a 12-style footwear catalogue, spin the Shift 01 sneaker in 3D and try a demo checkout. The wishlist and bag persist between visits.'],
+ ['Flow','Flow','Interactive','Project management','A React and TypeScript workspace with custom Kanban stages. Drag a task to Done and see the progress charts and activity log update.'],
  ['Haven-Rentals','Haven Rentals','Showcases','Property listings','A six-apartment showcase with a full-screen video introduction and a room carousel that supports touch and keyboard navigation.'],
  ['Anime-Wars','Anime Battle Arena','Interactive','Battle simulator','Pick fighters from ten anime series, build rival teams and run a match powered by a custom battle engine.'],
  ['Apex-motors','Apex Motors','Showcases','Automotive','A responsive luxury dealership concept with a filterable vehicle collection and individual specifications.'],
@@ -23,7 +26,7 @@ function release(){
 function openProject([repo,title,,category,description]){
  release();
  document.querySelector('#preview').src=repo+'.jpg';
- document.querySelector('#preview').alt=title+' homepage';
+ document.querySelector('#preview').alt=title+' project preview';
  document.querySelector('#project-title').textContent=title;
  document.querySelector('#category').textContent=category;
  document.querySelector('#description').textContent=description;
